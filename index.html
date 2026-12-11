@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="hu"><head><meta charset="utf-8"><title>Napi napló</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#faf9f6;--card:#fff;--tx:#1f2328;--mu:#6b7280;--ac:#2f7d5b;--bd:#e5e2db;--hi:#e8f3ee;--av:#f1efe9;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#171917;--card:#222522;--tx:#ececea;--mu:#9aa09a;--ac:#5cc197;--bd:#34383a;--hi:#24352d;--av:#2b2f2c}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,sans-serif}
+main{max-width:900px;margin:0 auto;padding:12px}
+h1{font-size:20px;margin:4px 0 12px}
+.bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.bar b{font-size:17px;text-transform:capitalize}
+button{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
+button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+.g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,1.15fr);gap:3px}
+.wd{font-size:12px;color:var(--mu);text-align:center}
+.c{min-height:84px;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:3px;font-size:10.5px;line-height:1.3;cursor:pointer;overflow:hidden}
+.c.e{visibility:hidden}.c.t{border-color:var(--ac)}.c.s{background:var(--hi);outline:2px solid var(--ac)}
+.c.a{background:var(--av);cursor:default;border-style:dashed}
+.c .d{font-weight:600;font-size:12px}.c span{display:block;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.neg{color:#2f7d5b!important}.pos{color:#c2410c!important}
+@media(max-width:560px){.c{font-size:9px;min-height:72px;padding:2px}.c .d{font-size:11px}main{padding:8px}.g{gap:2px}}
+.panel{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-top:14px}
+.panel h2{font-size:16px;margin:0 0 10px}h3{font-size:13px;color:var(--mu);margin:14px 0 6px;text-transform:uppercase;letter-spacing:.04em}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+input{background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:7px 9px;font:inherit;min-width:0}
+.meal{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--bd)}
+.tot{margin-top:8px;font-weight:600}
+.imgs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.imgs div{position:relative;width:100%;max-width:420px}.imgs img{width:100%;height:auto;min-height:40px;border-radius:8px;border:1px solid var(--bd);display:block}
+.imgs button{position:absolute;top:4px;right:4px;padding:1px 7px}
+.note{color:var(--mu);font-size:12px;margin-top:10px}
+.imgs img{cursor:zoom-in}.lb{position:fixed;inset:0;background:rgba(110,115,120,.97);display:flex;align-items:center;justify-content:center;z-index:99;padding:env(safe-area-inset-top,0px) 8px env(safe-area-inset-bottom,0px)}.lb img{width:100%;height:100%;object-fit:contain;background:#fff}.lb button{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;font-size:18px}
+</style></head><body><main>
+<h1>📒 Napi napló</h1>
+<div class="bar"><button id="pv">‹</button><b id="mt"></b><button id="nx">›</button></div>
+<div class="g" id="wd"></div><div class="g" id="cal" style="margin-top:3px"></div>
+<div class="panel" id="pn"></div>
+<div class="note">Ficit = aznap bevitt kalória − a fenntartó kalóriád. Negatív szám = deficit, pozitív = szuficit.</div>
+<div class="row" style="margin-top:10px"><button id="ex">⬇ Exportálás</button><button id="im">⬆ Importálás</button><input id="imf" type="file" accept=".json,application/json" hidden></div>
+<div class="note" id="st"></div>
+</main>
+<script>
+const K=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+let days={},cfg={maint:null},col=null,imgCol=null,cache={},assets=null,today=K(new Date()),sel=today,cur=new Date();cur.setDate(1);
+const LS="napi-naplo-v1",LC="napi-naplo-cfg";let migrated=false;
+function cloud(){$("st").textContent="💾 Az adatok ebben a böngészőben (ezen az eszközön) tárolódnak. Rendszeresen exportálj, hogy ne vesszen el semmi."}
+try{days=JSON.parse(localStorage.getItem(LS)||"{}");cfg=JSON.parse(localStorage.getItem(LC)||'{"maint":null}')}catch(e){}
+function init(){cloud();render()}
+const day=k=>days[k]||{date:k,meals:[],weight:null,sleep:[],sleepH:null,sleepQ:null};
+async function save(k,v){
+ days={...days,[k]:v};render();
+ try{localStorage.setItem(LS,JSON.stringify(days))}catch(e){$("st").textContent="⚠️ Betelt a böngésző tárhelye, ez a bejegyzés nem mentődött. Exportálj, és törölj régi képeket."}
+ render();
+}
+async function saveCfg(){try{localStorage.setItem(LC,JSON.stringify(cfg))}catch(e){}render()}
+const sum=(d,f)=>d.meals.reduce((a,m)=>a+(+m[f]||0),0);
+const ficit=d=>!d?null:d.ficit!=null?d.ficit:(d.meals.length&&cfg.maint?sum(d,"kcal")-cfg.maint:null);
+const hm=x=>{const t=Math.round(x*60);return Math.floor(t/60)+"ó"+String(t%60).padStart(2,"0")+"p"};
+const sg=n=>(n>0?"+":n<0?"−":"")+Math.abs(Math.round(n));
+const avg=a=>{a=a.filter(x=>x!=null&&!isNaN(x));return a.length?a.reduce((x,y)=>x+y,0)/a.length:null};
+const r1=n=>Math.round(n*10)/10;
+function render(){
+ $("wd").innerHTML=["H","K","Sze","Cs","P","Szo","V"].map(x=>`<div class="wd">${x}</div>`).join("")+'<div class="wd">Átlag</div>';
+ $("mt").textContent=cur.toLocaleDateString("hu-HU",{year:"numeric",month:"long"});
+ const y=cur.getFullYear(),m=cur.getMonth(),n=new Date(y,m+1,0).getDate(),off=(new Date(y,m,1).getDay()+6)%7;
+ let h="";
+ const weeks=Math.ceil((off+n)/7);
+ for(let w=0;w<weeks;w++){
+  const ds=[];
+  for(let i=0;i<7;i++){
+   const dt=new Date(y,m,w*7+i+1-off),k=K(dt),d=days[k],inM=dt.getMonth()==m;ds.push(d);
+   if(!inM){h+='<div class="c e"></div>';continue}
+   const f=ficit(d);
+   h+=`<div class="c${k==today?" t":""}${k==sel?" s":""}" data-k="${k}"><div class="d">${dt.getDate()}</div>`+
+   (d?`${d.meals.length?`<span>${sum(d,"kcal")} kcal</span><span>${sum(d,"protein")} g fehérje</span>`:""}${f!=null?`<span class="${f>0?"pos":"neg"}">ficit ${sg(f)}</span>`:""}${d.weight?`<span>⚖ ${d.weight}</span>`:""}${d.sleepH?`<span>😴 ${hm(d.sleepH)}${d.sleepQ?" ·"+d.sleepQ+"/10":""}</span>`:d.sleep&&d.sleep.length?"<span>😴 ✓</span>":""}`:"")+"</div>";
+  }
+  const withM=ds.filter(d=>d&&d.meals.length);
+  const ak=avg(withM.map(d=>sum(d,"kcal"))),ap=avg(withM.map(d=>sum(d,"protein"))),af=avg(ds.map(d=>ficit(d))),aw=avg(ds.map(d=>d&&d.weight)),ah=avg(ds.map(d=>d&&d.sleepH)),aq=avg(ds.map(d=>d&&d.sleepQ));
+  h+=`<div class="c a"><div class="d">ø</div>${ak!=null?`<span>${Math.round(ak)} kcal</span><span>${Math.round(ap)} g fehérje</span>`:""}${af!=null?`<span class="${af>0?"pos":"neg"}">ficit ${sg(af)}</span>`:""}${aw!=null?`<span>⚖ ${r1(aw)}</span>`:""}${ah!=null?`<span>😴 ${hm(ah)}${aq!=null?" ·"+r1(aq)+"/10":""}</span>`:""}</div>`;
+ }
+ $("cal").innerHTML=h;
+ $("cal").querySelectorAll(".c[data-k]").forEach(e=>e.onclick=()=>{sel=e.dataset.k;render()});
+ panel();
+}
+const src=s=>s.startsWith("data:")?s:s.startsWith("img:")?(cache[s.slice(4)]||""):"/_blob/"+s;
+const bad=im=>{im.style.display="none";if(im.parentNode.querySelector(".note"))return;const t=document.createElement("div");t.className="note";t.textContent="Ez a kép nem tölthető be. Töröld a ✕-szel, és töltsd fel újra.";im.parentNode.prepend(t)};
+let lastSel=null;
+function panel(){
+ const keep={},ae=document.activeElement&&document.activeElement.id;if(lastSel===sel)document.querySelectorAll("#pn input:not([type=file])").forEach(i=>keep[i.id]=i.value);lastSel=sel;
+ const d=day(sel),dt=new Date(sel+"T12:00:00").toLocaleDateString("hu-HU",{weekday:"long",month:"long",day:"numeric"}),f=ficit(d);
+ $("pn").innerHTML=`<h2>${esc(dt)}</h2>
+ <h3>Étkezések</h3>
+ ${d.meals.map((m,i)=>`<div class="meal"><span>${esc(m.name||"Étel")}</span><span>${+m.kcal||0} kcal · ${+m.protein||0} g <button data-del="${i}">✕</button></span></div>`).join("")||'<div class="note">Még nincs bejegyzés.</div>'}
+ <div class="tot">Összesen: ${sum(d,"kcal")} kcal · ${sum(d,"protein")} g fehérje${f!=null?` · ficit ${sg(f)}`:""}</div>
+ <div class="row" style="margin-top:8px"><input id="mn" placeholder="Mit ettél?" style="flex:2 1 140px"><input id="mk" type="number" inputmode="decimal" placeholder="kcal" style="width:80px"><input id="mp" type="number" inputmode="decimal" placeholder="fehérje g" style="width:96px"><button class="p" id="ma">Hozzáad</button></div>
+ <h3>Ficit</h3><div class="row"><input id="fi" type="text" inputmode="text" autocomplete="off" placeholder="pl. -300 vagy +200" value="${d.ficit!=null?(d.ficit>0?"+":"")+d.ficit:""}" style="width:160px"><button id="fs">Mentés</button></div><div class="note">Ha üresen hagyod, a fenntartó kalóriából számolja ki.</div>
+ <h3>Fenntartó kalória (a ficithez)</h3><div class="row"><input id="cm" type="number" inputmode="decimal" placeholder="pl. 2400" value="${cfg.maint||""}" style="width:110px"><button id="cs">Mentés</button></div>
+ <h3>Súly</h3><div class="row"><input id="w" type="number" step="0.1" inputmode="decimal" placeholder="kg" value="${d.weight||""}" style="width:100px"><button id="ws">Mentés</button></div>
+ <h3>Alvás</h3><div class="row"><input id="sh" type="number" min="0" max="24" inputmode="numeric" placeholder="óra" value="${d.sleepH!=null?Math.floor(d.sleepH+1e-6):""}" style="width:70px"><input id="sm" type="number" min="0" max="59" inputmode="numeric" placeholder="perc" value="${d.sleepH!=null?Math.round((d.sleepH-Math.floor(d.sleepH+1e-6))*60):""}" style="width:70px"><input id="sq" type="number" min="1" max="10" step="1" inputmode="numeric" placeholder="minőség 1–10" value="${d.sleepQ||""}" style="width:120px"><button id="ss">Mentés</button></div>
+ <div style="margin-top:8px"><input id="f" type="file" accept="image/*" multiple></div>
+ <div class="imgs">${(d.sleep||[]).map((s,i)=>`<div><img src="${esc(src(s))}" data-id="${s.startsWith("img:")?esc(s.slice(4)):""}" alt="alvás"><button data-si="${i}">✕</button></div>`).join("")}</div>`;
+ $("ma").onclick=()=>{const name=$("mn").value.trim(),kcal=+$("mk").value||0,protein=+$("mp").value||0;if(!name&&!kcal&&!protein)return;const v=day(sel);$("mn").value=$("mk").value=$("mp").value="";save(sel,{...v,meals:[...v.meals,{name,kcal,protein}]});$("mn").focus()};
+ $("cs").onclick=()=>{const c=parseFloat($("cm").value);cfg={maint:isNaN(c)?null:c};saveCfg()};
+ $("ws").onclick=()=>{const w=parseFloat($("w").value);save(sel,{...day(sel),weight:isNaN(w)?null:w})};
+ $("ss").onclick=()=>{const h=parseFloat($("sh").value),mi=parseFloat($("sm").value),q=parseFloat($("sq").value),has=!isNaN(h)||!isNaN(mi);save(sel,{...day(sel),sleepH:has?(isNaN(h)?0:h)+Math.min(59,isNaN(mi)?0:mi)/60:null,sleepQ:isNaN(q)?null:Math.min(10,Math.max(1,q))})};
+ $("fs").onclick=()=>{const t=$("fi").value.replace(/[\u2212\u2013\u2014]/g,"-").replace(/\s/g,"").replace(",","."),v=parseFloat(t);save(sel,{...day(sel),ficit:isNaN(v)?null:v})};
+ [["mn","ma"],["mk","ma"],["mp","ma"],["cm","cs"],["w","ws"],["sh","ss"],["sm","ss"],["sq","ss"],["fi","fs"]].forEach(([i,b])=>$(i).addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$(b).click()}}));
+ $("pn").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const v=day(sel);save(sel,{...v,meals:v.meals.filter((_,i)=>i!=b.dataset.del)})});
+ $("pn").querySelectorAll("[data-si]").forEach(b=>b.onclick=()=>{const v=day(sel);save(sel,{...v,sleep:v.sleep.filter((_,i)=>i!=b.dataset.si)})});
+ $("f").onchange=async e=>{const ids=[];$("st").textContent="Feltöltés…";
+  for(const f of e.target.files){try{{const u=await small(f);if(imgCol){const id="i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await imgCol.doc(id).set({data:u});cache[id]=u;ids.push("img:"+id)}else ids.push(u)}}catch(x){$("st").textContent="A kép feltöltése nem sikerült."}}
+  if(ids.length){const v=day(sel);await save(sel,{...v,sleep:[...(v.sleep||[]),...ids]});cloud()}};
+ for(const i in keep)if($(i))$(i).value=keep[i];if(ae&&$(ae)&&ae!=="f")$(ae).focus();
+ $("pn").querySelectorAll(".imgs img[data-id]").forEach(async im=>{const id=im.dataset.id;if(!id||im.getAttribute("src")||!imgCol)return;try{const s=await imgCol.doc(id).get(),v=s.data();if(v&&v.data){cache[id]=v.data;im.src=v.data}else bad(im)}catch(e){bad(im)}});
+ $("pn").querySelectorAll(".imgs img").forEach(im=>{if(im.getAttribute("src"))im.onerror=()=>bad(im)});
+ $("pn").querySelectorAll(".imgs img").forEach(im=>im.onclick=()=>{const o=document.createElement("div");o.className="lb";const x=document.createElement("img");x.onerror=()=>{const t=document.createElement("div");t.style.color="#fff";t.textContent="A kép nem tölthető be.";o.prepend(t);x.remove()};x.src=im.src;const b=document.createElement("button");b.textContent="\u2715 Bez\u00e1r";o.append(x,b);o.onclick=()=>o.remove();document.body.append(o)});
+}
+function small(f){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>{let w=900;for(;;){const r=Math.min(1,w/i.width),c=document.createElement("canvas");c.width=Math.round(i.width*r);c.height=Math.round(i.height*r);c.getContext("2d").drawImage(i,0,0,c.width,c.height);for(let q=.7;q>=.35;q-=.1){const u=c.toDataURL("image/jpeg",q);if(u.length<110000)return ok(u)}if(w<400)return no();w*=.75}};i.onerror=no;i.src=URL.createObjectURL(f)})}
+$("pv").onclick=()=>{cur.setMonth(cur.getMonth()-1);render()};
+$("nx").onclick=()=>{cur.setMonth(cur.getMonth()+1);render()};
+$("ex").onclick=()=>{const b=new Blob([JSON.stringify({days,cfg})],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="naplo-mentes-"+today+".json";a.click()};
+$("im").onclick=()=>$("imf").click();
+$("imf").onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());days={...days,...(o.days||{})};if(o.cfg&&o.cfg.maint)cfg=o.cfg;localStorage.setItem(LS,JSON.stringify(days));localStorage.setItem(LC,JSON.stringify(cfg));render();$("st").textContent="Importálás kész."}catch(x){$("st").textContent="Az importálás nem sikerült."}};
+render();init();
+</script></body></html>
