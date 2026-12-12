@@ -15,7 +15,10 @@ button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
 .wd{font-size:12px;color:var(--mu);text-align:center}
 .c{min-height:84px;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:3px;font-size:10.5px;line-height:1.3;cursor:pointer;overflow:hidden}
 .c.e{visibility:hidden}.c.t{border-color:var(--ac)}.c.s{background:var(--hi);outline:2px solid var(--ac)}
-.c.a{background:var(--av);cursor:default;border-style:dashed}
+.c.a{background:var(--av);cursor:pointer;border-style:dashed}.c.a.s{outline:2px solid var(--ac)}
+table.st{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:8px}table.st td,table.st th{padding:5px 4px;border-bottom:1px solid var(--bd);text-align:right}table.st td:first-child,table.st th:first-child{text-align:left}table.st th{color:var(--mu);font-weight:500}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--bd)}
+textarea{width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px;font:inherit}
 .c .d{font-weight:600;font-size:12px}.c span{display:block;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .neg{color:#2f7d5b!important}.pos{color:#c2410c!important}
 @media(max-width:560px){.c{font-size:9px;min-height:72px;padding:2px}.c .d{font-size:11px}main{padding:8px}.g{gap:2px}}
@@ -33,7 +36,7 @@ input{background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-rad
 .imgs img{cursor:zoom-in}.lb{position:fixed;inset:0;background:rgba(110,115,120,.97);display:flex;align-items:center;justify-content:center;z-index:99;padding:env(safe-area-inset-top,0px) 8px env(safe-area-inset-bottom,0px)}.lb img{width:100%;height:100%;object-fit:contain;background:#fff}.lb button{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;font-size:18px}
 </style></head><body><main>
 <h1>📒 Napi napló</h1>
-<div class="bar"><button id="pv">‹</button><b id="mt"></b><button id="nx">›</button></div>
+<div class="bar"><button id="pv">‹</button><b id="mt"></b><button id="mb">📊 Havi</button><button id="nx">›</button></div>
 <div class="g" id="wd"></div><div class="g" id="cal" style="margin-top:3px"></div>
 <div class="panel" id="pn"></div>
 <div class="note">Ficit = aznap bevitt kalória − a fenntartó kalóriád. Negatív szám = deficit, pozitív = szuficit.</div>
@@ -69,7 +72,7 @@ function render(){
  let h="";
  const weeks=Math.ceil((off+n)/7);
  for(let w=0;w<weeks;w++){
-  const ds=[];
+  const ds=[],wk=K(new Date(y,m,w*7+1-off));
   for(let i=0;i<7;i++){
    const dt=new Date(y,m,w*7+i+1-off),k=K(dt),d=days[k],inM=dt.getMonth()==m;ds.push(d);
    if(!inM){h+='<div class="c e"></div>';continue}
@@ -78,16 +81,17 @@ function render(){
    (d?`${d.meals.length?`<span>${sum(d,"kcal")} kcal</span><span>${sum(d,"protein")} g fehérje</span>`:""}${f!=null?`<span class="${f>0?"pos":"neg"}">ficit ${sg(f)}</span>`:""}${d.weight?`<span>⚖ ${d.weight}</span>`:""}${d.sleepH?`<span>😴 ${hm(d.sleepH)}${d.sleepQ?" ·"+d.sleepQ+"/10":""}</span>`:d.sleep&&d.sleep.length?"<span>😴 ✓</span>":""}${d.edz||d.edzes?`<span>🏋 ${esc(d.edzes||"✓")}</span>`:""}${d.nyujt||d.kardio?`<span>${d.nyujt?"🧘":""}${d.kardio?"🏃":""}</span>`:""}${d.kreatin||d.vit?`<span>${d.kreatin?"💊":""}${d.vit?"🍊":""}</span>`:""}`:"")+"</div>";
   }
   const withM=ds.filter(d=>d&&d.meals.length);
-  const ak=avg(withM.map(d=>sum(d,"kcal"))),ap=avg(withM.map(d=>sum(d,"protein"))),af=avg(ds.map(d=>ficit(d))),aw=avg(ds.map(d=>d&&d.weight)),ah=avg(ds.map(d=>d&&d.sleepH)),aq=avg(ds.map(d=>d&&d.sleepQ)),ne=ds.filter(d=>d&&(d.edz||d.edzes)).length,nn=ds.filter(d=>d&&d.nyujt).length,nk=ds.filter(d=>d&&d.kardio).length,cr=ds.filter(d=>d&&d.kreatin).length,vi=ds.filter(d=>d&&d.vit).length;
-  h+=`<div class="c a"><div class="d">ø</div>${ak!=null?`<span>${Math.round(ak)} kcal</span><span>${Math.round(ap)} g fehérje</span>`:""}${af!=null?`<span class="${af>0?"pos":"neg"}">ficit ${sg(af)}</span>`:""}${aw!=null?`<span>⚖ ${r1(aw)}</span>`:""}${ah!=null?`<span>😴 ${hm(ah)}${aq!=null?" ·"+r1(aq)+"/10":""}</span>`:""}${ne?`<span>🏋 ${ne}×</span>`:""}${nn?`<span>🧘 ${nn}×</span>`:""}${nk?`<span>🏃 ${nk}×</span>`:""}${cr?`<span>💊 ${cr}/7</span>`:""}${vi?`<span>🍊 ${vi}/7</span>`:""}</div>`;
+  const ak=avg(withM.map(d=>sum(d,"kcal"))),ap=avg(withM.map(d=>sum(d,"protein"))),af=(()=>{const a=ds.map(d=>ficit(d)).filter(x=>x!=null);return a.length?a.reduce((x,y)=>x+y,0):null})(),aw=avg(ds.map(d=>d&&d.weight)),ah=avg(ds.map(d=>d&&d.sleepH)),aq=avg(ds.map(d=>d&&d.sleepQ)),ne=ds.filter(d=>d&&(d.edz||d.edzes)).length,nn=ds.filter(d=>d&&d.nyujt).length,nk=ds.filter(d=>d&&d.kardio).length,cr=ds.filter(d=>d&&d.kreatin).length,vi=ds.filter(d=>d&&d.vit).length;
+  h+=`<div class="c a${view==="week"&&vk===wk?" s":""}" data-w="${wk}"><div class="d">ø ▸</div>${ak!=null?`<span>${Math.round(ak)} kcal</span><span>${Math.round(ap)} g fehérje</span>`:""}${af!=null?`<span class="${af>0?"pos":"neg"}">Σ ficit ${sg(af)}</span>`:""}${aw!=null?`<span>⚖ ${r1(aw)}</span>`:""}${ah!=null?`<span>😴 ${hm(ah)}${aq!=null?" ·"+r1(aq)+"/10":""}</span>`:""}${ne?`<span>🏋 ${ne}×</span>`:""}${nn?`<span>🧘 ${nn}×</span>`:""}${nk?`<span>🏃 ${nk}×</span>`:""}${cr?`<span>💊 ${cr}/7</span>`:""}${vi?`<span>🍊 ${vi}/7</span>`:""}</div>`;
  }
  $("cal").innerHTML=h;
- $("cal").querySelectorAll(".c[data-k]").forEach(e=>e.onclick=()=>{sel=e.dataset.k;render()});
- panel();
+ $("cal").querySelectorAll(".c[data-k]").forEach(e=>e.onclick=()=>{sel=e.dataset.k;view="day";render()});
+ $("cal").querySelectorAll(".c.a").forEach(e=>e.onclick=()=>{view="week";vk=e.dataset.w;render()});
+ view==="day"?panel():summary();
 }
 const src=s=>s.startsWith("data:")?s:s.startsWith("img:")?(cache[s.slice(4)]||""):"/_blob/"+s;
 const bad=im=>{im.style.display="none";if(im.parentNode.querySelector(".note"))return;const t=document.createElement("div");t.className="note";t.textContent="Ez a kép nem tölthető be. Töröld a ✕-szel, és töltsd fel újra.";im.parentNode.prepend(t)};
-let lastSel=null;
+let lastSel=null,view="day",vk=null;
 function panel(){
  const keep={},ae=document.activeElement&&document.activeElement.id;if(lastSel===sel)document.querySelectorAll("#pn input:not([type=file])").forEach(i=>keep[i.id]=i.value);lastSel=sel;
  const d=day(sel),dt=new Date(sel+"T12:00:00").toLocaleDateString("hu-HU",{weekday:"long",month:"long",day:"numeric"}),f=ficit(d);
@@ -101,7 +105,8 @@ function panel(){
  <h3>Edzés</h3>
  <label class="ck"><input type="checkbox" id="ed" ${d.edz?"checked":""}> Edzettem</label>
  <div class="row" style="margin-top:6px"><input id="ez" type="text" placeholder="Mit edzettél? pl. mell + tricepsz, 60 perc" value="${esc(d.edzes||"")}" style="flex:1 1 220px"><button id="ezs">Mentés</button></div>
- <div class="row" style="margin-top:8px"><label class="ck"><input type="checkbox" id="ny" ${d.nyujt?"checked":""}> Nyújtás</label><label class="ck"><input type="checkbox" id="ka" ${d.kardio?"checked":""}> Kardió</label></div>
+ <div class="row" style="margin-top:8px"><label class="ck"><input type="checkbox" id="ny" ${d.nyujt?"checked":""}> Nyújtás</label><input id="nyp" type="number" min="0" inputmode="numeric" placeholder="perc" value="${d.nyujtP||""}" style="width:80px"></div>
+ <div class="row" style="margin-top:8px"><label class="ck"><input type="checkbox" id="ka" ${d.kardio?"checked":""}> Kardió</label><input id="kap" type="number" min="0" inputmode="numeric" placeholder="perc" value="${d.kardioP||""}" style="width:80px"></div>
  <h3>Kiegészítők</h3>
  <div class="row"><label class="ck"><input type="checkbox" id="kr" ${d.kreatin?"checked":""}> Kreatin beszedve</label><label class="ck"><input type="checkbox" id="vi" ${d.vit?"checked":""}> Vitamin beszedve</label></div>
  <h3>Súly</h3><div class="row"><input id="w" type="number" step="0.1" inputmode="decimal" placeholder="kg" value="${d.weight||""}" style="width:100px"><button id="ws">Mentés</button></div>
@@ -114,6 +119,7 @@ function panel(){
  $("ss").onclick=()=>{const h=parseFloat($("sh").value),mi=parseFloat($("sm").value),q=parseFloat($("sq").value),has=!isNaN(h)||!isNaN(mi);save(sel,{...day(sel),sleepH:has?(isNaN(h)?0:h)+Math.min(59,isNaN(mi)?0:mi)/60:null,sleepQ:isNaN(q)?null:Math.min(10,Math.max(1,q))})};
  $("fs").onclick=()=>{const t=$("fi").value.replace(/[\u2212\u2013\u2014]/g,"-").replace(/\s/g,"").replace(",","."),v=parseFloat(t);save(sel,{...day(sel),ficit:isNaN(v)?null:v})};
  $("ezs").onclick=()=>{const t=$("ez").value.trim(),v=day(sel);save(sel,{...v,edzes:t||null,edz:t?true:v.edz})};
+ [["nyp","nyujtP","nyujt"],["kap","kardioP","kardio"]].forEach(([i,f,c])=>{$(i).onchange=()=>{const v=parseFloat($(i).value);save(sel,{...day(sel),[f]:isNaN(v)?null:v,...(v>0?{[c]:true}:{})})};$(i).addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$(i).blur()}})});
  [["ed","edz"],["ny","nyujt"],["ka","kardio"],["kr","kreatin"],["vi","vit"]].forEach(([i,f])=>$(i).onchange=()=>save(sel,{...day(sel),[f]:$(i).checked,...(f==="edz"?{edzes:$("ez").value.trim()||null}:{})}));
  [["mn","ma"],["mk","ma"],["mp","ma"],["cm","cs"],["w","ws"],["sh","ss"],["sm","ss"],["sq","ss"],["fi","fs"],["ez","ezs"]].forEach(([i,b])=>$(i).addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$(b).click()}}));
  $("pn").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const v=day(sel);save(sel,{...v,meals:v.meals.filter((_,i)=>i!=b.dataset.del)})});
@@ -126,7 +132,31 @@ function panel(){
  $("pn").querySelectorAll(".imgs img").forEach(im=>{if(im.getAttribute("src"))im.onerror=()=>bad(im)});
  $("pn").querySelectorAll(".imgs img").forEach(im=>im.onclick=()=>{const o=document.createElement("div");o.className="lb";const x=document.createElement("img");x.onerror=()=>{const t=document.createElement("div");t.style.color="#fff";t.textContent="A kép nem tölthető be.";o.prepend(t);x.remove()};x.src=im.src;const b=document.createElement("button");b.textContent="\u2715 Bez\u00e1r";o.append(x,b);o.onclick=()=>o.remove();document.body.append(o)});
 }
+const fmt={n:v=>String(r1(v)),k:v=>String(Math.round(v)),h:hm};
+function strow(l,a,f){a=a.filter(x=>x!=null&&!isNaN(x));return a.length?`<tr><td>${l}</td><td>${f(avg(a))}</td><td>${f(Math.max(...a))}</td><td>${f(Math.min(...a))}</td></tr>`:""}
+const kv=(l,v)=>`<div class="kv"><span>${l}</span><b>${v}</b></div>`;
+function stats(ds){
+ const g=ds.map(k=>days[k]).filter(Boolean),N=ds.length,M=g.filter(d=>d.meals.length);
+ const fi=g.map(ficit).filter(x=>x!=null),fs=fi.reduce((a,b)=>a+b,0);
+ const cnt=f=>g.filter(d=>d[f]).length,mins=f=>g.reduce((a,d)=>a+(+d[f]||0),0);
+ const ed=g.filter(d=>d.edz||d.edzes).length;
+ const el=ds.filter(k=>days[k]&&days[k].edzes).map(k=>kv(k.slice(5),esc(days[k].edzes))).join("");
+ return `<table class="st"><tr><th></th><th>Átlag</th><th>Max</th><th>Min</th></tr>`+
+  strow("Kalória (kcal)",M.map(d=>sum(d,"kcal")),fmt.k)+strow("Fehérje (g)",M.map(d=>sum(d,"protein")),fmt.k)+strow("Ficit",fi,sg)+strow("Súly (kg)",g.map(d=>d.weight),fmt.n)+strow("Alvás",g.map(d=>d.sleepH),fmt.h)+strow("Alvásminőség (/10)",g.map(d=>d.sleepQ),fmt.n)+"</table>"+
+  (fi.length?kv("Ficit összesen",`<span class="${fs>0?"pos":"neg"}">${sg(fs)}</span>`):"")+
+  kv("Edzés",`${ed} / ${N} nap`)+kv("Nyújtás",`${cnt("nyujt")} / ${N} nap · ${mins("nyujtP")} perc`)+kv("Kardió",`${cnt("kardio")} / ${N} nap · ${mins("kardioP")} perc`)+kv("Kreatin",`${cnt("kreatin")} / ${N} nap`)+kv("Vitamin",`${cnt("vit")} / ${N} nap`)+(el?`<h3>Edzések</h3>${el}`:"");
+}
+function summary(){
+ const ds=[];let title,key;const sd=k=>new Date(k+"T12:00:00").toLocaleDateString("hu-HU",{month:"short",day:"numeric"});
+ if(view==="week"){const a=new Date(vk+"T12:00:00");for(let i=0;i<7;i++){const t=new Date(a);t.setDate(a.getDate()+i);ds.push(K(t))}title="Heti összesítő: "+sd(ds[0])+" – "+sd(ds[6]);key="w:"+vk}
+ else{const y=cur.getFullYear(),m=cur.getMonth(),n=new Date(y,m+1,0).getDate();for(let i=1;i<=n;i++)ds.push(K(new Date(y,m,i)));title="Havi összesítő: "+$("mt").textContent;key="m:"+K(new Date(y,m,1)).slice(0,7)}
+ const nt=(days[key]&&days[key].note)||"";
+ $("pn").innerHTML=`<h2>${esc(title)}</h2>`+stats(ds)+`<h3>Jegyzet</h3><textarea id="nt" rows="5" placeholder="Jegyzet ehhez az időszakhoz…">${esc(nt)}</textarea><div class="row" style="margin-top:6px"><button class="p" id="nts">Jegyzet mentése</button><button id="nbk">Vissza a naphoz</button></div>`;
+ $("nts").onclick=()=>save(key,{date:key,meals:[],note:$("nt").value});
+ $("nbk").onclick=()=>{view="day";render()};
+}
 function small(f){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>{let w=900;for(;;){const r=Math.min(1,w/i.width),c=document.createElement("canvas");c.width=Math.round(i.width*r);c.height=Math.round(i.height*r);c.getContext("2d").drawImage(i,0,0,c.width,c.height);for(let q=.7;q>=.35;q-=.1){const u=c.toDataURL("image/jpeg",q);if(u.length<110000)return ok(u)}if(w<400)return no();w*=.75}};i.onerror=no;i.src=URL.createObjectURL(f)})}
+$("mb").onclick=()=>{view=view==="month"?"day":"month";render()};
 $("pv").onclick=()=>{cur.setMonth(cur.getMonth()-1);render()};
 $("nx").onclick=()=>{cur.setMonth(cur.getMonth()+1);render()};
 $("ex").onclick=()=>{const b=new Blob([JSON.stringify({days,cfg})],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="naplo-mentes-"+today+".json";a.click()};
